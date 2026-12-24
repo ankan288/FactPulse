@@ -204,7 +204,13 @@ async def pipeline_stream(request: VerifyRequest) -> AsyncGenerator[str, None]:
                 stats["false"] += int(v == "FALSE")
                 stats["partial"] += int(v == "PARTIALLY_TRUE")
                 stats["unverifiable"] += int(v == "UNVERIFIABLE")
-                stats["total_confidence"] += cached_result.get("confidence", 0)
+                conf = cached_result.get("confidence", 0)
+                stats["total_confidence"] += conf
+                all_confidences.append(conf)
+                for cit in cached_result.get("citations", []):
+                    domain = urlparse(cit.get("url", "")).netloc
+                    if domain:
+                        all_sources.append(domain.replace("www.", ""))
                 await asyncio.sleep(0.05)
                 continue
 
