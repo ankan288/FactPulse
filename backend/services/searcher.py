@@ -4,6 +4,10 @@ import os
 from typing import List, Dict, Set
 
 import httpx
+from utils.circuit import Circuit, CircuitOpen
+
+_tavily_breaker = Circuit()
+_google_breaker = Circuit()
 
 logger = logging.getLogger(__name__)
 
@@ -163,7 +167,10 @@ async def _tavily_with_retry(query: str, api_key: str, max_results: int, retries
     """Retry Tavily up to `retries` times with exponential backoff (1s, 2s, 4s)."""
     for attempt in range(retries):
         try:
-            return await _tavily(query, api_key, max_results)
+            with _tavily_breaker.attempt():
+                return await _tavily(query, api_key, max_results)
+        except CircuitOpen:
+            return []
         except httpx.HTTPStatusError as e:
             if e.response.status_code == 429:
                 wait = 2 ** attempt
@@ -183,7 +190,10 @@ async def _google_cse_with_retry(query: str, api_key: str, cse_id: str, max_resu
     """Retry Google CSE up to `retries` times with exponential backoff."""
     for attempt in range(retries):
         try:
-            return await _google_cse(query, api_key, cse_id, max_results)
+            with _google_breaker.attempt():
+                return await _google_cse(query, api_key, cse_id, max_results)
+        except CircuitOpen:
+            return []
         except httpx.HTTPStatusError as e:
             if e.response.status_code == 429:
                 wait = 2 ** attempt
