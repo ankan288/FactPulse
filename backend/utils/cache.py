@@ -1,6 +1,7 @@
 """Redis caching utilities for claim verification results."""
 
 import hashlib
+import os
 import json
 import logging
 from typing import Dict, Optional
@@ -68,8 +69,8 @@ class ClaimCache:
         Returns:
             SHA256 hash of the normalized claim
         """
-        # Normalize claim: lowercase, strip whitespace, remove punctuation
-        normalized = claim.lower().strip().rstrip('.!?')
+        # Preserve case and punctuation so distinct claims cannot cross-hit.
+        normalized = claim.strip()
         return hashlib.sha256(normalized.encode('utf-8')).hexdigest()
 
     def get(self, claim: str) -> Optional[Dict]:
@@ -188,6 +189,9 @@ class ClaimCache:
 
     def get_file_cache(self, file_hash: str) -> Optional[str]:
         """Retrieve cached text extraction from a file hash."""
+        # Extracted media may contain personal data. Require explicit opt-in.
+        if os.getenv("ENABLE_FILE_CACHE", "0") != "1":
+            return None
         if not self.enabled or not self.client:
             return None
         try:
@@ -200,6 +204,9 @@ class ClaimCache:
         
     def set_file_cache(self, file_hash: str, extracted_text: str, ttl: int = 86400 * 7):
         """Cache extracted text for a specific file hash (7 days TTL)."""
+        # Extracted media may contain personal data. Require explicit opt-in.
+        if os.getenv("ENABLE_FILE_CACHE", "0") != "1":
+            return False
         if not self.enabled or not self.client:
             return False
         try:

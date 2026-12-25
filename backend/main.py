@@ -220,9 +220,11 @@ async def pipeline_stream(request: VerifyRequest) -> AsyncGenerator[str, None]:
 
             # ── Fast path: single-agent verification ──────────────────────
             yield emit("verifying", {"claimId": cid})
+            cacheable = True
             try:
                 result = await verify_claim(claim, ranked)
             except Exception as e:
+                cacheable = False
                 logger.error("Verification failed for claim %s: %s", cid, e, exc_info=True)
                 result = {
                     "claimId": cid,
@@ -256,6 +258,7 @@ async def pipeline_stream(request: VerifyRequest) -> AsyncGenerator[str, None]:
                         result["reasoning"] += " (Debate escalation returned invalid result)"
                 except Exception as e:
                     # Keep the single-agent result if debate itself fails
+                    cacheable = False
                     logger.error("Debate failed for claim %s: %s", cid, e, exc_info=True)
                     result["reasoning"] += f" (Debate escalation failed: {e})"
                 debate_count += 1
@@ -264,7 +267,8 @@ async def pipeline_stream(request: VerifyRequest) -> AsyncGenerator[str, None]:
             # Cache for 24 hours (86400 seconds)
             # Temporal claims get shorter TTL (6 hours) to stay fresh
             ttl = 21600 if claim.get("temporal", False) else 86400
-            await asyncio.to_thread(claim_cache.set, claim_text, result, ttl=ttl)
+            if cacheable and result.get("confidence", 0) > 0:
+                await asyncio.to_thread(claim_cache.set, claim_text, result, ttl=ttl)
 
             yield emit("result", result)
 
