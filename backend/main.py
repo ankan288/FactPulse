@@ -46,7 +46,7 @@ app.add_exception_handler(RequestValidationError, validation_error_handler)
 app.add_exception_handler(Exception, generic_error_handler)
 
 # Initialize cache (works even if Redis is not available)
-claim_cache = get_cache()
+claim_cache = get_cache(host=os.getenv("REDIS_HOST", "localhost"))
 
 # ── Multi-agent debate settings ────────────────────────────────────────────
 # Trigger adversarial debate when initial confidence is below this threshold
@@ -191,7 +191,7 @@ async def pipeline_stream(request: VerifyRequest) -> AsyncGenerator[str, None]:
             claim_text = claim["claim"]
 
             # ── Check cache first ──────────────────────────────────────────
-            cached_result = claim_cache.get(claim_text)
+            cached_result = await asyncio.to_thread(claim_cache.get, claim_text)
             if cached_result and isinstance(cached_result, dict) and "verdict" in cached_result:
                 logger.info("Using cached result for claim %s", cid)
                 # Update claim ID to match current request
@@ -264,7 +264,7 @@ async def pipeline_stream(request: VerifyRequest) -> AsyncGenerator[str, None]:
             # Cache for 24 hours (86400 seconds)
             # Temporal claims get shorter TTL (6 hours) to stay fresh
             ttl = 21600 if claim.get("temporal", False) else 86400
-            claim_cache.set(claim_text, result, ttl=ttl)
+            await asyncio.to_thread(claim_cache.set, claim_text, result, ttl=ttl)
 
             yield emit("result", result)
 

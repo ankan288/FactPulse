@@ -47,13 +47,13 @@ class ClaimCache:
             # Test connection
             self.client.ping()
             logger.info("Redis cache initialized successfully at %s:%d", host, port)
-        except redis.ConnectionError as e:
+        except (redis.ConnectionError, redis.TimeoutError) as e:
             logger.warning(
-                "Redis connection failed - caching disabled: %s. "
+                "Redis unavailable - will retry on demand: %s. "
                 "Start Redis server or check connection settings.", e
             )
-            self.enabled = False
-            self.client = None
+            # Preserve the lazy client so a transient outage can recover.
+            self.enabled = self.client is not None
         except Exception as e:
             logger.error("Redis initialization error - caching disabled: %s", e)
             self.enabled = False
@@ -89,10 +89,10 @@ class ClaimCache:
             cached = self.client.get(key)
 
             if cached:
-                logger.info("Cache HIT for claim: %.50s...", claim)
+                logger.debug("Claim cache hit")
                 return json.loads(cached)
             else:
-                logger.debug("Cache MISS for claim: %.50s...", claim)
+                logger.debug("Claim cache miss")
                 return None
 
         except redis.RedisError as e:
@@ -124,7 +124,7 @@ class ClaimCache:
             value = json.dumps(result)
 
             self.client.setex(key, ttl, value)
-            logger.info("Cached result for claim: %.50s... (TTL: %ds)", claim, ttl)
+            logger.debug("Cached verification for %ds", ttl)
             return True
 
         except redis.RedisError as e:

@@ -313,7 +313,7 @@ async def process_file(filename: str, file_content: bytes) -> Optional[str]:
     # ── Check Redis caching layer for heavy media files ──
     file_hash = hashlib.sha256(file_content).hexdigest()
     cache = get_cache()
-    cached_result = cache.get_file_cache(file_hash)
+    cached_result = await asyncio.to_thread(cache.get_file_cache, file_hash)
     if cached_result:
         logger.info(f"Using cached extraction for {filename}")
         return cached_result
@@ -341,6 +341,6 @@ async def process_file(filename: str, file_content: bytes) -> Optional[str]:
         return None
 
     if extracted_text:
-        cache.set_file_cache(file_hash, extracted_text)
+        await asyncio.to_thread(cache.set_file_cache, file_hash, extracted_text)
         
     return extracted_text
