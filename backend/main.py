@@ -8,6 +8,7 @@ from urllib.parse import urlparse
 from typing import AsyncGenerator, Optional
 
 from dotenv import load_dotenv
+from utils.telemetry import RequestMetrics
 from fastapi import FastAPI, File, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse, JSONResponse
@@ -61,6 +62,9 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+app.add_middleware(RequestMetrics)
 
 
 @app.get("/api/health")
