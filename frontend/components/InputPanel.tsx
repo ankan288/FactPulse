@@ -35,6 +35,7 @@ export default function InputPanel({
   onSubmit, isLoading, onCancel, isCompactMode = false, compactStyle, onFileSelect,
 }: Props) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const [cleared, setCleared] = useState("");
   const [textareaRows, setTextareaRows] = useState(1);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [fileMode, setFileMode] = useState<FileMode | null>(null);
@@ -54,6 +55,7 @@ export default function InputPanel({
 
   // Auto-detect URL vs text as user types
   const handleChange = (val: string) => {
+    setCleared("");
     setInputValue(val);
     setInputMode(looksLikeUrl(val) ? "url" : "text");
   };
@@ -244,6 +246,21 @@ export default function InputPanel({
         ))}
       </div>
 
+      {!fileMode && !selectedFile && !isLoading && (inputValue || cleared) && (
+        <button type="button" style={{ alignSelf: "flex-end", color: "inherit" }}
+          onClick={() => {
+            if (inputValue) {
+              setCleared(inputValue);
+              setInputValue("");
+              setInputMode("text");
+            } else {
+              handleChange(cleared);
+            }
+            textareaRef.current?.focus();
+          }}>
+          {inputValue ? "Clear input" : "Undo clear"}
+        </button>
+      )}
       {/* Smart single input */}
       {fileMode && selectedFile ? (
         <div
